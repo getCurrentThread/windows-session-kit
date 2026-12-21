@@ -118,6 +118,12 @@ The session opens as a new tab in the existing Windows Terminal window (a plain 
 where §2 looks first. The success code is `LAUNCHED` here and `RESUMED` in §2. After a rerun with
 `-TrustFolder`, `trustWritten: true` says the folder was marked trusted first.
 
+Run from a **background session** (Windows session 0, which has no desktop: `wt` exits without an
+error and without a tab), the kit starts the tab through a one-time scheduled task that runs as the
+signed-in user in their own session, removes the task again, and answers `LAUNCHED`/`RESUMED` only once
+a `claude` for that session id is running in a visible session. The launcher in the result is then
+`wt-task` (or `console-task`).
+
 ### `UNTRUSTED_WORKSPACE` — no session was started (fail closed)
 
 Claude Code asks once per folder whether the user trusts it, and applies that folder's hooks, MCP
@@ -156,6 +162,10 @@ before the last trust write is kept in the state folder as `claude.json.before-t
 a path; ask the user. A folder whose name differs from what the user said by a hyphen, a space or a
 suffix is another folder: list the ones that exist and ask, never open one in its place.
 `CLAUDE_NOT_FOUND` — the `claude` executable could not be located.
+`LAUNCH_NOT_CONFIRMED` — a tab was requested but no `claude` for that session id showed up in a visible
+session within 20 seconds (typically: nobody is signed in to Windows, or the scheduled task was
+refused). Nothing is registered for resume. Tell the user plainly that **no session was opened**, never
+that one was; offer to try again or to open it by hand (`cd` to the folder, run `claude`).
 `INVALID_MODEL`, `INVALID_EFFORT`, `INVALID_PROMPT`, `CLAUDE_IS_SHIM` — see `references/handoff.md`.
 
 ## 2. Resume — reopen an earlier session

@@ -121,8 +121,9 @@ No Pester, no network; PowerShell 7.5 or later. Everything runs in a throwaway s
 (`reboot-commit.ps1` runs with `-Simulate` only) and the real `claude` never runs. Stand-ins answer
 `claude agents --json` and record the argv they get.
 
-Not covered, on purpose: Windows PowerShell 5.1 or Legacy argument mode as the logon host, the
-console fallback without Windows Terminal, the PID-record fallback when `claude agents --json`
+Not covered, on purpose: the scheduled-task launch from Windows session 0 (it needs a signed-in
+desktop; the suite checks its argv, its routing and its refusal), Windows PowerShell 5.1 or Legacy
+argument mode as the logon host, the console fallback without Windows Terminal, the PID-record fallback when `claude agents --json`
 fails, and `reboot-cancel.ps1` without `-Status` (it would abort a real pending shutdown). What
 Windows Terminal does to a prompt when it rebuilds the tab's command line cannot be seen by a
 stand-in either.

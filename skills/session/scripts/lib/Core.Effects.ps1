@@ -27,6 +27,56 @@ function Show-TerminalWindow {
     }
 }
 
+# How long a launch through the person's session gets to show its claude process.
+$script:PersonSessionLaunchWaitSeconds = 20
+
+# The launch for a caller that has no desktop (Windows session 0: a Claude Code background
+# job, a service). A one-time scheduled task that runs as the signed-in person, interactively,
+# starts the terminal in THEIR session; the task is removed again whatever happens (the tab
+# keeps running: it belongs to Windows Terminal, not to the task). The task definition holds
+# the argv, a first prompt included, for those seconds -- the same rule as everywhere else:
+# no secret in a prompt.
+# Returns 'wt-task' or 'console-task' once a claude of this session id is running in a visible
+# session, and $null when it never appeared (nobody signed in, the task refused, Windows
+# Terminal failed): the caller must not report a tab it cannot show.
+function Start-ClaudeTerminalInPersonSession {
+    param(
+        [Parameter(Mandatory)][string]$WorkDir,
+        [Parameter(Mandatory)][string]$ClaudeExe,
+        [string[]]$ClaudeArgs = @()
+    )
+    $id = Get-LaunchSessionId -ClaudeArgs $ClaudeArgs
+    if (-not $id) { return $null }
+    $cmd = New-TerminalCommand -WtExe (Resolve-WindowsTerminal) -WorkDir $WorkDir -ClaudeExe $ClaudeExe -ClaudeArgs $ClaudeArgs
+    $taskName = 'ClaudeSessionKit-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $registered = $false
+    try {
+        $actionArgs = @{ Execute = $cmd.Execute; Argument = $cmd.Arguments }
+        if ($cmd.WorkingDirectory) { $actionArgs['WorkingDirectory'] = $cmd.WorkingDirectory }
+        $action = New-ScheduledTaskAction @actionArgs
+        $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+        Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Settings $settings -Description 'claude-session-kit: one-time launch in the signed-in session; removed right after' | Out-Null
+        $registered = $true
+        Start-ScheduledTask -TaskName $taskName
+        $exeNames = @([IO.Path]::GetFileName($ClaudeExe), 'node.exe')
+        $deadline = [DateTime]::UtcNow.AddSeconds($script:PersonSessionLaunchWaitSeconds)
+        do {
+            if (Test-ClaudeSessionStarted -SessionId $id -ExeName $exeNames) { return $(if ($cmd.Execute -eq $ClaudeExe) { 'console-task' } else { 'wt-task' }) }
+            Start-Sleep -Milliseconds 500
+        } while ([DateTime]::UtcNow -lt $deadline)
+        return $null
+    } catch {
+        Write-KitLog "launch through a scheduled task failed: $($_.Exception.Message)"
+        return $null
+    } finally {
+        if ($registered) {
+            try { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction Stop }
+            catch { Write-KitLog "scheduled task $taskName was not removed: $($_.Exception.Message)" }
+        }
+    }
+}
+
 function Start-ClaudeTerminal {
     param(
         [Parameter(Mandatory)][string]$WorkDir,
@@ -37,6 +87,10 @@ function Start-ClaudeTerminal {
     # Remove-Item, not SetEnvironmentVariable($name, $null): under pwsh 7.6 that still
     # hands a child the name with an empty value.
     foreach ($name in $script:InheritedSessionVariables) { Remove-Item -LiteralPath "Env:$name" -ErrorAction Ignore }
+    # From Windows session 0 `wt` exits without an error and without a tab: nobody sees one.
+    if (-not (Test-InteractiveWindowsSession)) {
+        return (Start-ClaudeTerminalInPersonSession -WorkDir $WorkDir -ClaudeExe $ClaudeExe -ClaudeArgs $ClaudeArgs)
+    }
     $wt = Resolve-WindowsTerminal
     if ($wt) {
         $wtArgs = New-WtArgumentList -WorkDir $WorkDir -Exe $ClaudeExe -Arguments $ClaudeArgs
@@ -124,6 +178,14 @@ function Invoke-SessionLaunch {
     }
 
     $launcher = Start-ClaudeTerminal -WorkDir $WorkDir -ClaudeExe $claude -ClaudeArgs $claudeArgs
+    if (-not $launcher) {
+        # Not registered: a session nobody saw start is not one to reopen later.
+        Write-KitLog ("launch NOT CONFIRMED mode={0} session={1} cwd={2}" -f $Mode, $SessionId, $WorkDir)
+        return [ordered]@{
+            ok = $false; code = 'LAUNCH_NOT_CONFIRMED'; path = $WorkDir; sessionId = $SessionId
+            message = 'No claude process for this session showed up in a signed-in desktop session, so no tab was opened that anyone can see. From a background session (Windows session 0) the kit starts the tab through a one-time scheduled task in the signed-in person''s session, which needs that person to be signed in. Check the Windows desktop, then open the folder by hand: cd to it and run claude.'
+        }
+    }
     # Resume looks at these first. The tab is open by now, so a failed write is only logged.
     try { Register-LaunchedSession -SessionId $SessionId -Cwd $WorkDir } catch { Write-KitLog "registry write failed: $($_.Exception.Message)" }
     # the prompt's length only, never its text

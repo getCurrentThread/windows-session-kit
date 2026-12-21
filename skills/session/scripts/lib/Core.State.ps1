@@ -674,3 +674,27 @@ function Resolve-WindowsTerminal {
     if ($wt) { return $wt.Source }
     return $null
 }
+
+# --- who can see the tab ---------------------------------------------------------------------
+# Windows session 0 is the services' session and has no desktop a person can see. A process
+# there -- a Claude Code background job, a service -- that runs `wt` gets no error and no tab:
+# nothing appears on anyone's screen. Everything else (the console, RDP, a desktop session)
+# has a session number above 0.
+function Test-InteractiveWindowsSession {
+    try { return ((Get-Process -Id $PID).SessionId -ne 0) } catch { return $true }
+}
+
+# READ ONLY. True when a claude (or the node behind an npm shim) of this session id runs in a
+# session a person can see. Win32_Process answers for every session, which `claude agents`
+# cannot do for a session that has not written its first message yet.
+function Test-ClaudeSessionStarted {
+    param(
+        [Parameter(Mandatory)][string]$SessionId,
+        [string[]]$ExeName = @('claude.exe', 'node.exe')
+    )
+    foreach ($p in @(Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue)) {
+        if ($p.SessionId -eq 0 -or $p.Name -notin $ExeName) { continue }
+        if (Test-ClaudeCommandLine -CommandLine $p.CommandLine -SessionId $SessionId) { return $true }
+    }
+    return $false
+}

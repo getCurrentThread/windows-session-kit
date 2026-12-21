@@ -289,6 +289,46 @@ function New-WtArgumentList {
     return , $list.ToArray()
 }
 
+# The session a claude argv names: the value after --session-id or --resume. The scan
+# stops at the prompt's '--', and skips the value of an option that takes one, so a
+# name or a prompt that merely looks like an option is never read as the id.
+function Get-LaunchSessionId {
+    param([string[]]$ClaudeArgs = @())
+    $a = @($ClaudeArgs)
+    for ($i = 0; $i -lt $a.Count; $i++) {
+        if ($a[$i] -ceq '--') { break }
+        if ($a[$i] -cin '--name', '--model', '--effort') { $i++; continue }
+        if ($a[$i] -cin '--session-id', '--resume') { if ($i + 1 -lt $a.Count) { return $a[$i + 1] } else { return $null } }
+    }
+    return $null
+}
+
+# True when a process command line is a claude started for this session id. The id has
+# to follow --session-id or --resume as a word of its own: a process that merely holds
+# the id somewhere else (this kit's own script, given -SessionId) is not that session.
+function Test-ClaudeCommandLine {
+    param([string]$CommandLine, [string]$SessionId)
+    if (-not $CommandLine -or -not (Test-SessionIdFormat $SessionId)) { return $false }
+    return [bool]($CommandLine -match ('(?i)(^|\s)(--session-id|--resume)\s+"?' + [regex]::Escape($SessionId) + '("|\s|$)'))
+}
+
+# What to run to open a session, as an executable and ONE Win32 argument string: the
+# shape a scheduled task's action takes. It is the same argv the direct launch hands
+# to wt (or to claude, with no Windows Terminal), quoted the way CommandLineToArgvW undoes.
+function New-TerminalCommand {
+    param(
+        [string]$WtExe,
+        [string]$WorkDir,
+        [Parameter(Mandatory)][string]$ClaudeExe,
+        [string[]]$ClaudeArgs = @()
+    )
+    if ($WtExe) {
+        $argv = New-WtArgumentList -WorkDir $WorkDir -Exe $ClaudeExe -Arguments $ClaudeArgs
+        return [pscustomobject]@{ Execute = $WtExe; Arguments = (@($argv | ForEach-Object { ConvertTo-QuotedArgument $_ }) -join ' '); WorkingDirectory = $null }
+    }
+    return [pscustomobject]@{ Execute = $ClaudeExe; Arguments = (@($ClaudeArgs | ForEach-Object { ConvertTo-QuotedArgument $_ }) -join ' '); WorkingDirectory = $WorkDir }
+}
+
 # The RunOnce value. It deliberately carries NO working directory and NO prompt:
 # the resume script reads both from state.json, which keeps this string short and
 # free of anything that needs escaping. Window 'new' never attaches to an existing

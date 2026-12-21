@@ -12,7 +12,9 @@
   ever pointed (CLAUDE_CODE_BIN) at stand-ins for `claude` that record their argv.
   PowerShell 7.5: the trust tests read with ConvertFrom-Json -DateKind, like the writer.
 
-  Not covered, on purpose: Windows PowerShell 5.1 or Legacy argument mode as the logon
+  Not covered, on purpose: the scheduled-task launch from Windows session 0 (it needs a
+  signed-in desktop; only its argv, its routing and its refusal are checked), Windows PowerShell
+  5.1 or Legacy argument mode as the logon
   host, the console fallback without Windows Terminal, the PID-record fallback when
   `claude agents --json` fails, and reboot-cancel.ps1 without -Status (it would abort
   a real pending shutdown and remove a real RunOnce value).
@@ -87,7 +89,7 @@ $launchLog = Join-Path $sandbox 'launches.jsonl'
 [IO.File]::WriteAllText($stubRunner, @'
 param($Lib, $Script, $Log, $ArgsJson, $Claude)
 . $Lib
-function Start-ClaudeTerminal { param($WorkDir, $ClaudeExe, $ClaudeArgs) Add-Content -LiteralPath $Log -Value (@{ dir = $WorkDir; argv = @($ClaudeArgs) } | ConvertTo-Json -Compress); 'stub' }
+function Start-ClaudeTerminal { param($WorkDir, $ClaudeExe, $ClaudeArgs) Add-Content -LiteralPath $Log -Value (@{ dir = $WorkDir; argv = @($ClaudeArgs) } | ConvertTo-Json -Compress); if ($env:CSK_TEST_UNCONFIRMED) { return $null }; 'stub' }
 if ($Claude) { function Resolve-ClaudeBinary { $Claude } }
 $line = '. "$PSScriptRoot\lib\Core.Effects.ps1"'
 $src = [IO.File]::ReadAllText($Script)
@@ -179,6 +181,19 @@ try {
         (Same (New-RunOnceCommand -PowerShellExe 'C:\Program Files\pwsh.exe' -ResumeScript 'C:\k\resume.ps1') '"C:\Program Files\pwsh.exe" -NoProfile -ExecutionPolicy Bypass -File C:\k\resume.ps1') -and
         (Same (ConvertTo-QuotedArgument 'say "hi"') '"say \"hi\""') -and (Same (ConvertTo-QuotedArgument 'C:\dir with space\') '"C:\dir with space\\"') -and
         (Test-RunOnceCommandLength ('x' * 260)) -and -not (Test-RunOnceCommandLength ('x' * 261))
+    }
+    Check 'launch from a session with no desktop: the session id is read from the argv (not from a name or prompt that looks like an option), a command line counts only when the id follows --session-id or --resume, and the task action is the same wt argv as one Win32 string' {
+        $idB = '22222222-2222-2222-2222-222222222222'
+        $viaWt = New-TerminalCommand -WtExe 'C:\w\wt.exe' -WorkDir 'C:\my work;x' -ClaudeExe 'C:\bin\claude.exe' -ClaudeArgs @('--name', 'a b', '--session-id', $idA, '--', 'go on')
+        $bare = New-TerminalCommand -WorkDir 'C:\my work' -ClaudeExe 'C:\bin\claude.exe' -ClaudeArgs @('--resume', $idA)
+        (Same (Get-LaunchSessionId -ClaudeArgs @('--session-id', $idA)) $idA) -and (Same (Get-LaunchSessionId -ClaudeArgs @('--resume', $idB)) $idB) -and
+        (Same (Get-LaunchSessionId -ClaudeArgs @('--name', '--resume', '--session-id', $idA, '--', '--resume', $idB)) $idA) -and
+        ($null -eq (Get-LaunchSessionId -ClaudeArgs @('--name', 'x', '--', '--session-id', $idB))) -and ($null -eq (Get-LaunchSessionId -ClaudeArgs @('--resume'))) -and
+        (Test-ClaudeCommandLine -CommandLine "C:\bin\claude.exe --session-id $idA" -SessionId $idA) -and (Test-ClaudeCommandLine -CommandLine "claude.exe --resume `"$idA`" --x" -SessionId $idA) -and
+        -not (Test-ClaudeCommandLine -CommandLine "claude.exe --session-id $idB" -SessionId $idA) -and -not (Test-ClaudeCommandLine -CommandLine "pwsh -File resume-session.ps1 -SessionId $idA" -SessionId $idA) -and
+        -not (Test-ClaudeCommandLine -CommandLine "claude.exe --session-id ${idA}0" -SessionId $idA) -and -not (Test-ClaudeCommandLine -CommandLine $null -SessionId $idA) -and
+        (Same $viaWt.Execute 'C:\w\wt.exe') -and (Same $viaWt.Arguments '-w 0 nt -d "C:\my work\;x" -- C:\bin\claude.exe --name "a b" --session-id 11111111-1111-1111-1111-111111111111 -- "go on"') -and ($null -eq $viaWt.WorkingDirectory) -and
+        (Same $bare.Execute 'C:\bin\claude.exe') -and (Same $bare.Arguments "--resume $idA") -and (Same $bare.WorkingDirectory 'C:\my work')
     }
     Check 'temp index: union of disk and history, a bare prefix counts as 0, a timestamp-like suffix is ignored' {
         (Same (Get-NextTempIndex -Prefix 'test' -DiskNames @('test', 'test2', 'test6', 'testing') -HistorySlugs @('C--U-Downloads-test7', 'C--U-Downloads-test30', 'C--U-Downloads-test-9', 'C--Other-test99') -RootSlug 'C--U-Downloads') 31) -and
@@ -479,6 +494,7 @@ param($Lib, $Wt)
 . $Lib
 function Resolve-WindowsTerminal { $Wt }
 function Show-TerminalWindow {}
+function Test-InteractiveWindowsSession { $true }
 foreach ($n in @($script:InheritedSessionVariables) + 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_JOB_DIR') { Set-Item "Env:$n" 'parent' }
 $env:CLAUDE_CODE_USE_POWERSHELL_TOOL = 'mine'
 Start-ClaudeTerminal -WorkDir $PSScriptRoot -ClaudeExe 'claude.exe' -ClaudeArgs @('--session-id', '11111111-1111-1111-1111-111111111111') | Out-Null
@@ -487,6 +503,29 @@ Start-ClaudeTerminal -WorkDir $PSScriptRoot -ClaudeExe 'claude.exe' -ClaudeArgs 
         $seen = @(Get-Content -LiteralPath (Join-Path $stub 'env.txt'))
         $leaked = @($seen | ForEach-Object { ($_ -split '=', 2)[0] } | Where-Object { $_ -in (@($script:InheritedSessionVariables) + 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_JOB_DIR') })
         (Same $leaked @()) -and ('CLAUDE_CODE_USE_POWERSHELL_TOOL=mine' -in $seen)
+    }
+
+    Check 'launch from a session with no desktop (Windows session 0): wt is never run from there; the launch goes to the person-session launcher' {
+        $stub = New-Item -ItemType Directory -Force -Path (Join-Path $sandbox 'wtstub2') | ForEach-Object FullName
+        [IO.File]::WriteAllText((Join-Path $stub 'wt.cmd'), "@echo ran> `"%~dp0ran.txt`"`r`n")
+        $probe = Join-Path $stub 'probe.ps1'
+        [IO.File]::WriteAllText($probe, @'
+param($Lib, $Wt)
+. $Lib
+function Resolve-WindowsTerminal { $Wt }
+function Show-TerminalWindow {}
+function Test-InteractiveWindowsSession { $false }
+function Start-ClaudeTerminalInPersonSession { param($WorkDir, $ClaudeExe, $ClaudeArgs) "via task: $WorkDir | $($ClaudeArgs -join ' ')" }
+Start-ClaudeTerminal -WorkDir 'C:\w' -ClaudeExe 'claude.exe' -ClaudeArgs @('--session-id', '11111111-1111-1111-1111-111111111111')
+'@)
+        $out = @(& pwsh -NoProfile -ExecutionPolicy Bypass -File $probe -Lib (Join-Path $scripts 'lib\Core.Effects.ps1') -Wt (Join-Path $stub 'wt.cmd') 2>&1 | ForEach-Object { "$_" })
+        (Same $out @('via task: C:\w | --session-id 11111111-1111-1111-1111-111111111111')) -and -not (Test-Path -LiteralPath (Join-Path $stub 'ran.txt'))
+    }
+    Check 'launch: a tab nobody saw start is never reported -- LAUNCH_NOT_CONFIRMED with ok false, and the session is not registered for a later resume' {
+        $env:CSK_TEST_UNCONFIRMED = '1'
+        try { $r = Invoke-Stubbed 'open-workspace.ps1' (Json @{ Path = $plain }) -Claude 'C:\bin\claude.exe' } finally { $env:CSK_TEST_UNCONFIRMED = $null }
+        (Same $r.Json.ok $false) -and (Same $r.Json.code 'LAUNCH_NOT_CONFIRMED') -and (Test-SessionIdFormat $r.Json.sessionId) -and (Same $r.Tabs.Count 1) -and
+        (@(Get-RegisteredSessions).SessionId -notcontains $r.Json.sessionId)
     }
 
     Write-Host "`nReboot path (sandbox; -Simulate only)"
@@ -736,6 +775,7 @@ param($Lib, $Wt, $PromptList)
 Set-Location -LiteralPath $PSScriptRoot
 function Resolve-WindowsTerminal { $Wt }
 function Show-TerminalWindow {}
+function Test-InteractiveWindowsSession { $true }
 $i = 0
 foreach ($line in Get-Content -LiteralPath $PromptList) {
     $i++
