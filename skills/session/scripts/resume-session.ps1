@@ -15,7 +15,7 @@
 
   Prints one JSON object.
   code: RESUMED | NO_RESUMABLE_SESSION | UNTRUSTED_WORKSPACE | TRUST_REFUSED | TRUST_WRITE_FAILED |
-        ALREADY_RUNNING | ALIAS_NOT_FOUND | PATH_NOT_FOUND | CLAUDE_NOT_FOUND
+        ALREADY_RUNNING | ALIAS_NOT_FOUND | PATH_NOT_FOUND | CLAUDE_NOT_FOUND | LAUNCH_NOT_SEEN
 
 .PARAMETER TrustFolder
   Marks the session's folder trusted in ~/.claude.json before opening, so no trust prompt

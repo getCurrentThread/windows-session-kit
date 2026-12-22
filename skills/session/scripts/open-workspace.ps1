@@ -8,7 +8,7 @@
   guessed. Prints one JSON object.
   code: LAUNCHED | UNTRUSTED_WORKSPACE | TRUST_REFUSED | TRUST_WRITE_FAILED | ALIAS_NOT_FOUND | NO_ALIASES |
         PATH_NOT_FOUND | CLAUDE_NOT_FOUND | CLAUDE_IS_SHIM | INVALID_NAME | INVALID_MODEL | INVALID_EFFORT |
-        INVALID_PROMPT
+        INVALID_PROMPT | LAUNCH_NOT_SEEN
 
 .PARAMETER Name
   A display name for the session (`claude --name`): the tab title, the CLI's /resume

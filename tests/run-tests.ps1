@@ -87,7 +87,7 @@ $launchLog = Join-Path $sandbox 'launches.jsonl'
 [IO.File]::WriteAllText($stubRunner, @'
 param($Lib, $Script, $Log, $ArgsJson, $Claude)
 . $Lib
-function Start-ClaudeTerminal { param($WorkDir, $ClaudeExe, $ClaudeArgs) Add-Content -LiteralPath $Log -Value (@{ dir = $WorkDir; argv = @($ClaudeArgs) } | ConvertTo-Json -Compress); 'stub' }
+function Start-ClaudeTerminal { param($WorkDir, $ClaudeExe, $ClaudeArgs) if ($env:CSK_TEST_UNSEEN) { return $null }; Add-Content -LiteralPath $Log -Value (@{ dir = $WorkDir; argv = @($ClaudeArgs) } | ConvertTo-Json -Compress); 'stub' }
 if ($Claude) { function Resolve-ClaudeBinary { $Claude } }
 $line = '. "$PSScriptRoot\lib\Core.Effects.ps1"'
 $src = [IO.File]::ReadAllText($Script)
@@ -469,6 +469,21 @@ try {
         (Same $refused.Json.code 'INVALID_PROMPT') -and (Same $refused.Tabs.Count 0) -and ($refused.Text -notmatch 'SECRET')
     }
 
+    Check 'launch from session 0: it goes to the desktop task; the script the task runs hands every argument on unchanged; a claude that never shows up is LAUNCH_NOT_SEEN and is not registered' {
+        . (Join-Path $scripts 'lib\Core.Effects.ps1')
+        function Test-DesktopSession { $false }
+        function Start-ClaudeTerminalOnDesktop { 'desktop-task' }
+        $routed = Start-ClaudeTerminal -WorkDir $plain -ClaudeExe 'C:\bin\claude.exe' -ClaudeArgs @('--resume', $newer)
+        $lib = Join-Path $sandbox "it's a lib.ps1"
+        [IO.File]::WriteAllText($lib, 'function Start-ClaudeTerminal { param($WorkDir, $ClaudeExe, $ClaudeArgs) @($env:CLAUDE_CONFIG_DIR, $WorkDir, $ClaudeExe) + $ClaudeArgs }')
+        $argv = @('--session-id', $newer, '--', "it's `u{2019}curly`u{2019} `$(1+1) `$env:PATH; 한글`nnext")
+        $keep = $env:CLAUDE_CONFIG_DIR
+        try { $got = & ([scriptblock]::Create((New-DesktopLaunchScript -Lib $lib -WorkDir "C:\o'b [x]" -ClaudeExe 'C:\bin\claude.exe' -ClaudeArgs $argv -ConfigDir 'C:\cfg'))) } finally { $env:CLAUDE_CONFIG_DIR = $keep }
+        try { $env:CSK_TEST_UNSEEN = '1'; $r = Invoke-Stubbed 'open-workspace.ps1' (Json @{ Path = $plain }) -Claude 'C:\bin\claude.exe' } finally { $env:CSK_TEST_UNSEEN = $null }
+        (Same $routed 'desktop-task') -and (Same @($got) (@('C:\cfg', "C:\o'b [x]", 'C:\bin\claude.exe') + $argv)) -and
+        (Same @($r.Json.ok, $r.Json.code) @($false, 'LAUNCH_NOT_SEEN')) -and (@(Get-RegisteredSessions).SessionId -notcontains $r.Json.sessionId)
+    }
+
     Write-Host "`nLaunch environment (a stand-in wt records what the tab would get; nothing is launched)"
     Check "launch: the tab gets none of the calling session's markers, and keeps the user's settings" {
         $stub = New-Item -ItemType Directory -Force -Path (Join-Path $sandbox 'wtstub') | ForEach-Object FullName
@@ -477,6 +492,7 @@ try {
         [IO.File]::WriteAllText($probe, @'
 param($Lib, $Wt)
 . $Lib
+function Test-DesktopSession { $true }
 function Resolve-WindowsTerminal { $Wt }
 function Show-TerminalWindow {}
 foreach ($n in @($script:InheritedSessionVariables) + 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_JOB_DIR') { Set-Item "Env:$n" 'parent' }
@@ -734,6 +750,7 @@ Start-ClaudeTerminal -WorkDir $PSScriptRoot -ClaudeExe 'claude.exe' -ClaudeArgs 
 param($Lib, $Wt, $PromptList)
 . $Lib
 Set-Location -LiteralPath $PSScriptRoot
+function Test-DesktopSession { $true }
 function Resolve-WindowsTerminal { $Wt }
 function Show-TerminalWindow {}
 $i = 0

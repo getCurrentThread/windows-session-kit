@@ -27,12 +27,63 @@ function Show-TerminalWindow {
     }
 }
 
+# Windows session 0 holds services and what they start; it has no screen. A background
+# Claude session (`claude --bg`, Remote Control) can live there, and a terminal opened
+# from it starts where nobody can see it, without an error.
+function Test-DesktopSession { return ((Get-Process -Id $PID).SessionId -ne 0) }
+
+# True once a process outside session 0 carries the session id. The terminal's own
+# processes carry it as well, whether or not claude started, so they do not count.
+function Wait-SessionOnDesktop {
+    param([Parameter(Mandatory)][string]$SessionId, [int]$Seconds = 20)
+    $until = (Get-Date).AddSeconds($Seconds)
+    do {
+        $seen = Get-CimInstance Win32_Process -Filter "SessionId <> 0 AND CommandLine LIKE '%$SessionId%'" |
+            Where-Object { $_.Name -notin 'wt.exe', 'WindowsTerminal.exe', 'OpenConsole.exe', 'conhost.exe' }
+        if ($seen) { return $true }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $until)
+    return $false
+}
+
+# From session 0: a one-time scheduled task with an interactive logon runs
+# Start-ClaudeTerminal again on this user's own desktop. It needs no password, runs
+# unelevated like a tab the person opens, and is removed right away. $null when no
+# claude showed up there (nobody signed in, for one).
+function Start-ClaudeTerminalOnDesktop {
+    param(
+        [Parameter(Mandatory)][string]$WorkDir,
+        [Parameter(Mandatory)][string]$ClaudeExe,
+        [string[]]$ClaudeArgs = @()
+    )
+    $sessionId = $ClaudeArgs | Where-Object { Test-SessionIdFormat $_ } | Select-Object -First 1
+    $script = New-DesktopLaunchScript -Lib (Join-Path $PSScriptRoot 'Core.Effects.ps1') -WorkDir $WorkDir -ClaudeExe $ClaudeExe -ClaudeArgs $ClaudeArgs -ConfigDir $env:CLAUDE_CONFIG_DIR
+    # Base64: the Task Scheduler expands $(...) and %VAR% in plain arguments.
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+    $task = "claude-session-kit-$sessionId"
+    $action = New-ScheduledTaskAction -Execute ([Environment]::ProcessPath) -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $encoded"
+    $user = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+    # Priority 5 is normal; the default 7 would leave the terminal below normal.
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 5
+    try {
+        Register-ScheduledTask -TaskName $task -Action $action -Principal $user -Settings $settings -ErrorAction Stop | Out-Null
+        Start-ScheduledTask -TaskName $task -ErrorAction Stop
+        if (Wait-SessionOnDesktop -SessionId $sessionId) { return 'desktop-task' }
+        return $null
+    } finally {
+        Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+    }
+}
+
 function Start-ClaudeTerminal {
     param(
         [Parameter(Mandatory)][string]$WorkDir,
         [Parameter(Mandatory)][string]$ClaudeExe,
         [string[]]$ClaudeArgs = @()
     )
+    if (-not (Test-DesktopSession)) {
+        return (Start-ClaudeTerminalOnDesktop -WorkDir $WorkDir -ClaudeExe $ClaudeExe -ClaudeArgs $ClaudeArgs)
+    }
     # Process scope only: this script's environment is what wt and Start-Process pass on.
     # Remove-Item, not SetEnvironmentVariable($name, $null): under pwsh 7.6 that still
     # hands a child the name with an empty value.
@@ -124,6 +175,15 @@ function Invoke-SessionLaunch {
     }
 
     $launcher = Start-ClaudeTerminal -WorkDir $WorkDir -ClaudeExe $claude -ClaudeArgs $claudeArgs
+    if (-not $launcher) {
+        Write-KitLog "launch not seen on the desktop mode=$Mode session=$SessionId cwd=$WorkDir"
+        $r = [ordered]@{
+            ok = $false; code = 'LAUNCH_NOT_SEEN'; path = $WorkDir; sessionId = $SessionId
+            message = 'This session runs in Windows session 0, which has no screen. The launch was handed to the signed-in desktop, but no claude process appeared there within 20 seconds. Check that this user is signed in to Windows, and look for a new tab before trying again.'
+        }
+        if ($trustWritten) { $r['trustWritten'] = $true; $r['trustKey'] = Get-TrustKey -Path $WorkDir }
+        return $r
+    }
     # Resume looks at these first. The tab is open by now, so a failed write is only logged.
     try { Register-LaunchedSession -SessionId $SessionId -Cwd $WorkDir } catch { Write-KitLog "registry write failed: $($_.Exception.Message)" }
     # the prompt's length only, never its text

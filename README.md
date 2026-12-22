@@ -64,6 +64,9 @@ The tests enforce these. Do not trade one away for a feature.
   Terminal would change (a `"`, a `%NAME%` pair, a tab, a trailing backslash) are refused, not
   repaired: `Get-PromptRefusal` holds what was measured by hand on Windows Terminal 1.24. Behind an
   npm `.cmd` shim a launch prompt is refused, and a reboot prompt travels in `resume-prompt.txt`.
+- **A launch from Windows session 0 is handed to the desktop.** Session 0 has no screen, and a terminal
+  started there fails without an error. A one-time scheduled task (interactive logon, unelevated,
+  deleted at once) opens the tab instead, and `LAUNCHED` is said only after `claude` is seen there.
 - **The kit never picks a model, an effort or a permission mode.**
 - **A launched tab is a top-level session**: the asking session's environment markers
   (`$script:InheritedSessionVariables`) are dropped first, or the new `claude` saves no transcript.
@@ -122,7 +125,7 @@ No Pester, no network; PowerShell 7.5 or later. Everything runs in a throwaway s
 `claude agents --json` and record the argv they get.
 
 Not covered, on purpose: Windows PowerShell 5.1 or Legacy argument mode as the logon host, the
-console fallback without Windows Terminal, the PID-record fallback when `claude agents --json`
+console fallback without Windows Terminal, the real scheduled task of a launch from session 0, the PID-record fallback when `claude agents --json`
 fails, and `reboot-cancel.ps1` without `-Status` (it would abort a real pending shutdown). What
 Windows Terminal does to a prompt when it rebuilds the tab's command line cannot be seen by a
 stand-in either.

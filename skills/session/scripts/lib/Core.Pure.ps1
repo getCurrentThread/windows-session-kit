@@ -289,6 +289,27 @@ function New-WtArgumentList {
     return , $list.ToArray()
 }
 
+# What the one-time task runs on the desktop when a launch is asked for in Windows
+# session 0: the same Start-ClaudeTerminal, one session over. The task gets the user's
+# own environment and not the caller's, so a redirected config folder is named here.
+function New-DesktopLaunchScript {
+    param(
+        [Parameter(Mandatory)][string]$Lib,
+        [Parameter(Mandatory)][string]$WorkDir,
+        [Parameter(Mandatory)][string]$ClaudeExe,
+        [string[]]$ClaudeArgs = @(),
+        [string]$ConfigDir
+    )
+    # PowerShell also ends a literal at a curly quote; this method doubles those too.
+    $q = { param($s) "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($s) + "'" }
+    $lines = @(
+        if ($ConfigDir) { '$env:CLAUDE_CONFIG_DIR = ' + (& $q $ConfigDir) }
+        '. ' + (& $q $Lib)
+        'Start-ClaudeTerminal -WorkDir ' + (& $q $WorkDir) + ' -ClaudeExe ' + (& $q $ClaudeExe) + ' -ClaudeArgs @(' + (@($ClaudeArgs | ForEach-Object { & $q $_ }) -join ', ') + ')'
+    )
+    return ($lines -join "`n")
+}
+
 # The RunOnce value. It deliberately carries NO working directory and NO prompt:
 # the resume script reads both from state.json, which keeps this string short and
 # free of anything that needs escaping. Window 'new' never attaches to an existing

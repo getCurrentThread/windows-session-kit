@@ -116,7 +116,9 @@ for a new session, not for §2.
 The session opens as a new tab in the existing Windows Terminal window (a plain console window when
 `wt` is absent). Its id and folder are recorded in the kit's launch list (`sessions.jsonl`), which is
 where §2 looks first. The success code is `LAUNCHED` here and `RESUMED` in §2. After a rerun with
-`-TrustFolder`, `trustWritten: true` says the folder was marked trusted first.
+`-TrustFolder`, `trustWritten: true` says the folder was marked trusted first. Asked from a session
+without a screen (Windows session 0: a background or Remote Control session), the tab is opened on the
+signed-in desktop through a one-time scheduled task, and `launcher` is `desktop-task`.
 
 ### `UNTRUSTED_WORKSPACE` — no session was started (fail closed)
 
@@ -156,6 +158,9 @@ before the last trust write is kept in the state folder as `claude.json.before-t
 a path; ask the user. A folder whose name differs from what the user said by a hyphen, a space or a
 suffix is another folder: list the ones that exist and ask, never open one in its place.
 `CLAUDE_NOT_FOUND` — the `claude` executable could not be located.
+`LAUNCH_NOT_SEEN` — asked from session 0, and no `claude` appeared on the desktop within 20 seconds (also
+in §2). Ask the user whether they are signed in to Windows and whether a new tab is there after all;
+do not retry before the answer, or two tabs may open.
 `INVALID_MODEL`, `INVALID_EFFORT`, `INVALID_PROMPT`, `CLAUDE_IS_SHIM` — see `references/handoff.md`.
 
 ## 2. Resume — reopen an earlier session
