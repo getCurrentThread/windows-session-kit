@@ -60,7 +60,7 @@ function Start-ClaudeTerminalOnDesktop {
     $script = New-DesktopLaunchScript -Lib (Join-Path $PSScriptRoot 'Core.Effects.ps1') -WorkDir $WorkDir -ClaudeExe $ClaudeExe -ClaudeArgs $ClaudeArgs -ConfigDir $env:CLAUDE_CONFIG_DIR
     # Base64: the Task Scheduler expands $(...) and %VAR% in plain arguments.
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
-    $task = "claude-session-kit-$sessionId"
+    $task = "windows-session-kit-$sessionId"
     $action = New-ScheduledTaskAction -Execute ([Environment]::ProcessPath) -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $encoded"
     $user = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
     # Priority 5 is normal; the default 7 would leave the terminal below normal.

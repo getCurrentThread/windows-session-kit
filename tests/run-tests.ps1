@@ -1,7 +1,7 @@
 #requires -Version 7.5
 <#
 .SYNOPSIS
-  Test suite for claude-session-kit. No Pester, no network, no terminal tab, no reboot.
+  Test suite for windows-session-kit. No Pester, no network, no terminal tab, no reboot.
 
 .DESCRIPTION
   Everything runs against a throwaway sandbox: CLAUDE_SESSION_KIT_HOME redirects
@@ -803,6 +803,8 @@ foreach ($line in Get-Content -LiteralPath $PromptList) {
     Check 'manifests are valid and the plugin declares no "skills" key (it would replace auto-scan)' {
         $p = Get-Content (Join-Path $repo '.claude-plugin\plugin.json') -Raw | ConvertFrom-Json
         $m = Get-Content (Join-Path $repo '.claude-plugin\marketplace.json') -Raw | ConvertFrom-Json
+        $repositoryUrl = 'https://github.com/getCurrentThread/windows-session-kit'
+        (Same $p.homepage $repositoryUrl) -and (Same $p.repository $repositoryUrl) -and
         (Same $p.name 'windows-session-kit') -and (Same $m.name 'claude-session-kit') -and ('skills' -notin $p.PSObject.Properties.Name) -and (Same $m.plugins[0].name $p.name) -and (Same $m.plugins[0].version $p.version) -and (Same $m.metadata.version $p.version) -and
         (Test-Path (Join-Path $repo 'skills\session\SKILL.md'))
     }

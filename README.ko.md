@@ -1,4 +1,4 @@
-# claude-session-kit
+# windows-session-kit
 
 Windows용 [Claude Code](https://claude.com/claude-code) 플러그인입니다.
 `windows-session-kit:session` 스킬은 Windows Terminal에서 새 세션을 열고, 이전
@@ -60,7 +60,7 @@ Claude Code 2.1.145부터 제공되는 `claude agents --json`을 사용합니다
 ## 설치
 
 ```text
-claude plugin marketplace add getCurrentThread/claude-session-kit
+claude plugin marketplace add getCurrentThread/windows-session-kit
 claude plugin install windows-session-kit@claude-session-kit
 ```
 
@@ -71,14 +71,42 @@ claude plugin install windows-session-kit@claude-session-kit
 문서를 참고하세요.
 
 ```powershell
-git clone https://github.com/getCurrentThread/claude-session-kit "$env:USERPROFILE\.claude\skills\claude-session-kit"
+git clone https://github.com/getCurrentThread/windows-session-kit "$env:USERPROFILE\.claude\skills\windows-session-kit"
+```
+
+### 기존 설치 업데이트
+
+저장소 이름이 `getCurrentThread/windows-session-kit`으로 바뀌었습니다. 마켓플레이스
+이름 `claude-session-kit`과 상태 폴더 `%USERPROFILE%\.claude\claude-session-kit\`는
+그대로 두었으므로 기존 설치, 별칭과 세션 기록을 계속 사용할 수 있습니다.
+
+마켓플레이스에서 0.5.0을 이미 설치했다면 기존 설치를 그대로 갱신하세요.
+
+```text
+claude plugin marketplace update claude-session-kit
+claude plugin update windows-session-kit@claude-session-kit
+```
+
+GitHub의 소유자/저장소 형식으로 마켓플레이스를 추가했다면 등록된 주소도 바꿀 수 있습니다.
+해당 등록을 선언한 설정 파일에서
+`extraKnownMarketplaces.claude-session-kit.source.repo`만 `getCurrentThread/windows-session-kit`으로
+수정하세요. 그런 다음 같은 설정 범위에서
+`claude plugin marketplace add getCurrentThread/windows-session-kit`을 실행하세요.
+[Claude Code 마켓플레이스 설정](https://code.claude.com/docs/en/settings-reference#extraknownmarketplaces)에서
+설정 항목을 확인할 수 있습니다.
+
+이미 복제했다면 아래 명령을 기존 복제본 폴더에서 실행하세요. 폴더 이름은 그대로 두어도 됩니다.
+
+```powershell
+git remote set-url origin https://github.com/getCurrentThread/windows-session-kit.git
+git pull --ff-only
 ```
 
 ### 0.5.0으로 전환
 
 0.5.0부터 서드파티 플러그인에 예약된 `claude-` 접두사를 피하기 위해 플러그인 이름을
-`windows-session-kit`으로 바꿨습니다. 저장소, 마켓플레이스 이름, 킷의 상태 폴더는
-그대로이므로 기존 별칭과 세션 기록을 계속 사용합니다.
+`windows-session-kit`으로 바꿨습니다. 마켓플레이스 이름과 상태 폴더는 그대로이므로
+기존 별칭과 세션 기록을 계속 사용합니다.
 
 기존 마켓플레이스 설치본은 목록을 새로 고친 뒤 새 ID로 설치하고 이전 ID를 제거하세요.
 
@@ -188,7 +216,7 @@ Windows PowerShell 5.1 및 Legacy 로그온 호스트, 일반 콘솔 대체 동�
 플러그인을 없애기 전에 대기 중인 재시작 또는 세션 복원이 있는지 확인하고 필요하면
 취소하세요. `claude plugin list --json`을 실행한 뒤 활성화된 킷 항목의 `installPath`를
 아래 명령의 `$installPath`로 사용하세요. 기본 복제본 경로는
-`$env:USERPROFILE\.claude\skills\claude-session-kit`입니다.
+`$env:USERPROFILE\.claude\skills\windows-session-kit`입니다.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File "$installPath\skills\session\scripts\reboot-cancel.ps1" -Status

@@ -1,4 +1,4 @@
-# claude-session-kit
+# windows-session-kit
 
 A [Claude Code](https://claude.com/claude-code) plugin for Windows. Its `windows-session-kit:session`
 skill opens sessions, reopens earlier ones and carries them across a restart in Windows Terminal.
@@ -56,7 +56,7 @@ console as the fallback.
 ## Install
 
 ```text
-claude plugin marketplace add getCurrentThread/claude-session-kit
+claude plugin marketplace add getCurrentThread/windows-session-kit
 claude plugin install windows-session-kit@claude-session-kit
 ```
 
@@ -65,14 +65,41 @@ next session start. If you set `CLAUDE_CONFIG_DIR`, use its `skills` folder inst
 are installed, Claude Code uses the marketplace copy. See [Claude Code plugin loading](https://code.claude.com/docs/en/plugins/loading).
 
 ```powershell
-git clone https://github.com/getCurrentThread/claude-session-kit "$env:USERPROFILE\.claude\skills\claude-session-kit"
+git clone https://github.com/getCurrentThread/windows-session-kit "$env:USERPROFILE\.claude\skills\windows-session-kit"
+```
+
+### Update an existing install
+
+The repository is now `getCurrentThread/windows-session-kit`. The marketplace name
+`claude-session-kit` and state folder `%USERPROFILE%\.claude\claude-session-kit\` stay the same
+so existing installs, aliases and session records carry over.
+
+If you already installed 0.5.0 from the marketplace, refresh and update it in place.
+
+```text
+claude plugin marketplace update claude-session-kit
+claude plugin update windows-session-kit@claude-session-kit
+```
+
+If you added the marketplace using the GitHub shorthand, you can also change the registered
+source to the new repository. Update only
+`extraKnownMarketplaces.claude-session-kit.source.repo` to `getCurrentThread/windows-session-kit`
+in the settings file that declares it. Then run `claude plugin marketplace add getCurrentThread/windows-session-kit`
+at the same scope. [Claude Code marketplace settings](https://code.claude.com/docs/en/settings-reference#extraknownmarketplaces)
+documents the source entry.
+
+For an existing clone, run these commands from that clone. Its folder name can stay as it is.
+
+```powershell
+git remote set-url origin https://github.com/getCurrentThread/windows-session-kit.git
+git pull --ff-only
 ```
 
 ### Upgrade from 0.4.0
 
 In 0.5.0, the plugin name changes to `windows-session-kit` because `claude-` is reserved for
-Anthropic. The repository, marketplace name and kit state folder stay the same. Your aliases
-and session records carry over.
+Anthropic. The marketplace name and kit state folder stay the same. Your aliases and session
+records carry over.
 
 For a marketplace install, refresh the listing, install the new ID, then uninstall the old ID.
 
@@ -175,7 +202,7 @@ in [`marketplace.json`](.claude-plugin/marketplace.json). The suite checks that 
 
 Before removing the plugin, check for a pending reboot or resume and cancel it if needed.
 Run `claude plugin list --json` and use the enabled kit entry's `installPath` as `$installPath` below.
-For the default clone, that is `$env:USERPROFILE\.claude\skills\claude-session-kit`.
+For the default clone, that is `$env:USERPROFILE\.claude\skills\windows-session-kit`.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File "$installPath\skills\session\scripts\reboot-cancel.ps1" -Status
