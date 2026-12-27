@@ -3,6 +3,8 @@
 A [Claude Code](https://claude.com/claude-code) plugin for Windows. Its `claude-session-kit:session`
 skill opens sessions, reopens earlier ones and carries them across a restart in Windows Terminal.
 
+![Launch opens a workspace in a new tab, resume reopens a closed session in its folder, and reboot and continue restores planned sessions at logon after an approved restart.](docs/overview.svg)
+
 - **Launch**: opens a new session in a scratch folder or a workspace. You can give it a name, model,
   effort and first prompt for a hand-off.
 - **Resume**: reopens a session in its recorded folder. Ask for the last one the kit opened, choose
