@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="425" viewBox="0 0 960 425" xml:lang="ko" lang="ko" role="img" aria-labelledby="diagram-title diagram-desc">
+<title id="diagram-title">Claude Code 세션을 여는 세 가지 방법</title>
+<desc id="diagram-desc">새 세션을 시작할 때는 별칭, 경로 또는 임시 폴더를 골라 Windows Terminal의 새 탭에서 엽니다. 재개할 때는 닫힌 대화형 세션을 골라 기록된 폴더에서 다시 엽니다. 재부팅 후 이어가기에서는 재시작 계획을 확인하고 명시적으로 승인한 뒤, 다음 로그온에서 RunOnce로 계획에 포함된 세션을 복원합니다.</desc>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f6f8fa; --surface: #ffffff; --border: #d0d7de;
+    --ink: #1f2328; --muted: #505c68; --route: #657380;
+    --blue: #0963c0; --blue-soft: #ddf0ff; --green: #1a6b39; --green-soft: #e4f6e9;
+    --amber: #895500; --amber-soft: #fff1ce;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --panel: #151b23; --surface: #10161e; --border: #343d48;
+      --ink: #f0f6fc; --muted: #abb7c3; --route: #8c9aaa;
+      --blue: #80bcff; --blue-soft: #152e48; --green: #8cdaab; --green-soft: #163425;
+      --amber: #f0c46d; --amber-soft: #362912;
+    }
+  }
+  .canvas { fill: var(--bg); stroke: var(--border); }
+  .panel { fill: var(--panel); stroke: var(--border); }
+  .surface { fill: var(--surface); stroke: var(--border); }
+  .band { fill: var(--panel); }
+  .blue { color: var(--blue); fill: var(--blue-soft); }
+  .green { color: var(--green); fill: var(--green-soft); }
+  .amber { color: var(--amber); fill: var(--amber-soft); }
+  .tile, .icon { stroke: currentColor; }
+  .tile { stroke-width: 1; }
+  .focus { fill: var(--blue-soft); stroke: var(--blue); stroke-width: 1.25; }
+  .line { fill: none; stroke: var(--route); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .arrow { marker-end: url(#arrow); }
+  .arrowhead, .junction { fill: var(--route); }
+  .icon { fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+  .signal { fill: none; stroke: var(--blue); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 15 100; opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .signal { animation: travel 1.4s ease-out 2; }
+  }
+  @keyframes travel {
+    from { stroke-dashoffset: 15; opacity: 0; }
+    20%, 75% { opacity: 0.9; }
+    to { stroke-dashoffset: -95; opacity: 0; }
+  }
+  text { font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Helvetica, Arial, sans-serif; }
+  .title { fill: var(--ink); font-size: 28px; font-weight: 700; }
+  .subtitle { fill: var(--muted); font-size: 16px; }
+  .label { fill: var(--ink); font-size: 19px; font-weight: 650; }
+  .route-label { fill: var(--ink); font-size: 18px; font-weight: 650; }
+  .strong { fill: var(--ink); font-size: 16px; font-weight: 650; }
+  .body { fill: var(--muted); font-size: 15px; }
+  .small { fill: var(--muted); font-size: 14px; }
+  .code { fill: var(--ink); font-size: 14px; font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
+</style>
+<defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto">
+    <path d="M1 1 L7 4 L1 7 Z" class="arrowhead"/>
+  </marker>
+  <symbol id="folder" viewBox="0 0 24 24"><g class="icon"><path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 11h18"/></g></symbol>
+  <symbol id="tabs" viewBox="0 0 24 24"><g class="icon"><path d="M3 9h18m-12-4 2 4m6-4 2 4"/><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h5m-5 3h8"/></g></symbol>
+  <symbol id="reboot" viewBox="0 0 24 24"><g class="icon"><path d="M12 2v10m-5-7a8 8 0 1 0 10 0"/></g></symbol>
+</defs>
+<rect x="0.5" y="0.5" width="959" height="424" rx="18" class="canvas"/>
+<text x="32" y="49" class="title">Claude Code 세션을 여는 세 가지 방법</text>
+<text x="32" y="76" class="subtitle">Windows에서 새 탭을 열거나 이전 대화를 다시 열고, 재시작 후 작업을 이어갑니다.</text>
+<rect x="32" y="108" width="896" height="91" rx="13" class="panel"/>
+<rect x="33" y="109" width="263" height="89" rx="12" class="blue"/>
+<g class="blue">
+<rect x="48" y="130" width="46" height="46" rx="10" class="tile blue"/>
+<use href="#folder" x="57.2" y="139.2" width="27.599999999999998" height="27.599999999999998"/>
+</g>
+<text x="107" y="148" class="route-label">새 세션 시작</text>
+<text x="107" y="172" class="small">“새 세션 열어 줘”</text>
+<path d="M 309 153 H 340" class="line arrow"/>
+<path d="M 310 153 H 338" pathLength="100" class="signal" style="animation-delay:0ms"/>
+<text x="354" y="148" class="label">작업 폴더 선택</text>
+<text x="354" y="172" class="body">별칭, 경로 또는 임시 폴더 사용</text>
+<path d="M 626 153 H 657" class="line arrow"/>
+<path d="M 627 153 H 655" pathLength="100" class="signal" style="animation-delay:430ms"/>
+<text x="671" y="148" class="label">새 탭 열기</text>
+<text x="671" y="172" class="body">요청한 옵션을 세션에 전달</text>
+<rect x="32" y="211" width="896" height="91" rx="13" class="panel"/>
+<rect x="33" y="212" width="263" height="89" rx="12" class="green"/>
+<g class="green">
+<rect x="48" y="233" width="46" height="46" rx="10" class="tile green"/>
+<use href="#tabs" x="57.2" y="242.2" width="27.599999999999998" height="27.599999999999998"/>
+</g>
+<text x="107" y="251" class="route-label">세션 재개</text>
+<text x="107" y="275" class="small">“마지막 세션 다시 열어 줘”</text>
+<path d="M 309 256 H 340" class="line arrow"/>
+<path d="M 310 256 H 338" pathLength="100" class="signal" style="animation-delay:180ms"/>
+<text x="354" y="251" class="label">닫힌 세션 찾기</text>
+<text x="354" y="275" class="body">킷의 세션 목록에서 선택</text>
+<path d="M 626 256 H 657" class="line arrow"/>
+<path d="M 627 256 H 655" pathLength="100" class="signal" style="animation-delay:610ms"/>
+<text x="671" y="251" class="label">원래 폴더에서 열기</text>
+<text x="671" y="275" class="body">같은 대화에서 작업을 계속</text>
+<rect x="32" y="314" width="896" height="91" rx="13" class="panel"/>
+<rect x="33" y="315" width="263" height="89" rx="12" class="amber"/>
+<g class="amber">
+<rect x="48" y="336" width="46" height="46" rx="10" class="tile amber"/>
+<use href="#reboot" x="57.2" y="345.2" width="27.599999999999998" height="27.599999999999998"/>
+</g>
+<text x="107" y="354" class="route-label">재부팅 후 계속</text>
+<text x="107" y="378" class="small">“재부팅하고 계속해 줘”</text>
+<path d="M 309 359 H 340" class="line arrow"/>
+<path d="M 310 359 H 338" pathLength="100" class="signal" style="animation-delay:360ms"/>
+<text x="354" y="354" class="label">재시작 계획 검토</text>
+<text x="354" y="378" class="body">재시작을 확정하기 전에 승인</text>
+<path d="M 626 359 H 657" class="line arrow"/>
+<path d="M 627 359 H 655" pathLength="100" class="signal" style="animation-delay:790ms"/>
+<text x="671" y="354" class="label">로그온 후 복원</text>
+<text x="671" y="378" class="body">RunOnce로 세션 복원</text>
+</svg>

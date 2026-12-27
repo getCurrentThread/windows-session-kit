@@ -1,6 +1,6 @@
 {
-  "name": "claude-session-kit",
-  "version": "0.4.0",
+  "name": "windows-session-kit",
+  "version": "0.5.0",
   "description": "Windows session tools for Claude Code: open a new session in a workspace folder, reopen an earlier one, and carry sessions across a reboot.",
   "author": {
     "name": "getCurrentThread"

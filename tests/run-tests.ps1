@@ -803,7 +803,7 @@ foreach ($line in Get-Content -LiteralPath $PromptList) {
     Check 'manifests are valid and the plugin declares no "skills" key (it would replace auto-scan)' {
         $p = Get-Content (Join-Path $repo '.claude-plugin\plugin.json') -Raw | ConvertFrom-Json
         $m = Get-Content (Join-Path $repo '.claude-plugin\marketplace.json') -Raw | ConvertFrom-Json
-        (Same $p.name 'claude-session-kit') -and ('skills' -notin $p.PSObject.Properties.Name) -and (Same $m.plugins[0].name $p.name) -and (Same $m.plugins[0].version $p.version) -and (Same $m.metadata.version $p.version) -and
+        (Same $p.name 'windows-session-kit') -and (Same $m.name 'claude-session-kit') -and ('skills' -notin $p.PSObject.Properties.Name) -and (Same $m.plugins[0].name $p.name) -and (Same $m.plugins[0].version $p.version) -and (Same $m.metadata.version $p.version) -and
         (Test-Path (Join-Path $repo 'skills\session\SKILL.md'))
     }
     Check 'the docs name every script and reference that exists and no other; SKILL.md and references/ use ${CLAUDE_SKILL_DIR}, not a fixed install path or %USERPROFILE%' {
@@ -815,7 +815,7 @@ foreach ($line in Get-Content -LiteralPath $PromptList) {
         }
         $named = @([regex]::Matches((Get-Content $skill.FullName -Raw), 'references/([\w-]+\.md)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
         # every *.ps1 a document mentions exists, and every script a person or Claude runs is in the README table
-        $docs = @($skill) + $refs + (Get-Item (Join-Path $repo 'README.md')) | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }
+        $docs = @($skill) + $refs + (Get-Item (Join-Path $repo 'README.md'), (Join-Path $repo 'README.ko.md')) | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }
         $mentioned = @([regex]::Matches(($docs -join "`n"), '(?<![\w-])([a-z]+(?:-[a-z]+)+\.ps1)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
         $real = @(Get-ChildItem -LiteralPath $scripts -Filter *.ps1 | ForEach-Object Name) + 'run-tests.ps1'
         $unknown = @($mentioned | Where-Object { $_ -notin $real })

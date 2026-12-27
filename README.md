@@ -1,7 +1,9 @@
 # claude-session-kit
 
-A [Claude Code](https://claude.com/claude-code) plugin for Windows. Its `claude-session-kit:session`
+A [Claude Code](https://claude.com/claude-code) plugin for Windows. Its `windows-session-kit:session`
 skill opens sessions, reopens earlier ones and carries them across a restart in Windows Terminal.
+
+[한국어](README.ko.md)
 
 ![Launch opens a workspace in a new tab, resume reopens a closed session in its folder, and reboot and continue restores planned sessions at logon after an approved restart.](docs/overview.svg)
 
@@ -55,7 +57,7 @@ console as the fallback.
 
 ```text
 claude plugin marketplace add getCurrentThread/claude-session-kit
-claude plugin install claude-session-kit@claude-session-kit
+claude plugin install windows-session-kit@claude-session-kit
 ```
 
 To work on the kit from a clone, put it under `~/.claude/skills/`. Claude Code loads changes at the
@@ -65,6 +67,27 @@ are installed, Claude Code uses the marketplace copy. See [Claude Code plugin lo
 ```powershell
 git clone https://github.com/getCurrentThread/claude-session-kit "$env:USERPROFILE\.claude\skills\claude-session-kit"
 ```
+
+### Upgrade from 0.4.0
+
+In 0.5.0, the plugin name changes to `windows-session-kit` because `claude-` is reserved for
+Anthropic. The repository, marketplace name and kit state folder stay the same. Your aliases
+and session records carry over.
+
+For a marketplace install, refresh the listing, install the new ID, then uninstall the old ID.
+
+```text
+claude plugin marketplace update claude-session-kit
+claude plugin install windows-session-kit@claude-session-kit
+claude plugin uninstall claude-session-kit@claude-session-kit
+```
+
+These commands use user scope. For an existing project or local install, pass the same
+`--scope project` or `--scope local` flag to the install and uninstall commands. For a clone,
+run `git pull --ff-only` in place. Update any settings that explicitly refer to the old ID to
+`windows-session-kit@claude-session-kit` for a marketplace install or
+`windows-session-kit@skills-dir` for a clone. Update explicit skill calls to
+`/windows-session-kit:session` and restart Claude Code.
 
 ## Use
 
@@ -159,7 +182,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File "$installPath\skills\session\scrip
 ```
 
 Run the same command without `-Status` to cancel a pending reboot and remove the resume entry.
-Then delete the clone or run `claude plugin uninstall claude-session-kit@claude-session-kit` for a
+Then delete the clone or run `claude plugin uninstall windows-session-kit@claude-session-kit` for a
 marketplace install. Delete the state folder if you want to remove your aliases and session records.
 
 ## License
