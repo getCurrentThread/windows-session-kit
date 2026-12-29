@@ -1,6 +1,7 @@
 # Reboot and continue — steps 2 to 6 (SKILL.md §3)
 
-`${CLAUDE_SKILL_DIR}` below is the skill folder SKILL.md was loaded from.
+`${CLAUDE_SKILL_DIR}` below is the skill folder SKILL.md was loaded from. On macOS run
+`bash "${CLAUDE_SKILL_DIR}/scripts/macos/<script>.sh"` with the same arguments.
 Step 1 — the user's explicit approval — is in SKILL.md §3 and must already be passed.
 
 2. **Leave a structured hand-off note.** Write the prompt that becomes the resumed session's first
@@ -8,7 +9,8 @@ Step 1 — the user's explicit approval — is in SKILL.md §3 and must already 
    prompt names; the UUID from step 3; plain `next-prompt.txt` only when the id is unknown) **with the
    Write tool** (guarantees UTF-8). The plan carries the text from step 4 on, so the file is not
    needed after the commit and goes when the user empties Temp. Only when no scratchpad is listed,
-   write it to the state folder (`<home>\.claude\claude-session-kit\`) instead. One file
+   write it to the state folder (`<home>\.claude\claude-session-kit\`) instead. **macOS:** a restart empties the scratchpad, so the prompt
+   itself has to say everything; do not point it at another file there. One file
    per session, so another session's note can never become this one's hand-off. Give Write the expanded absolute path, not a variable.
    Fill every heading in this template with concrete details; write "None" when nothing failed:
    ```
@@ -21,11 +23,11 @@ Step 1 — the user's explicit approval — is in SKILL.md §3 and must already 
    Next steps
    <the remaining work in order>
    Verify first
-   <the command to run first, for example wsl --status, and the expected result>
+   <the command to run first, for example wsl --status or sw_vers, and the expected result>
    ```
 
 3. **Session id** (if you can): in your own scratchpad path `…\Temp\claude\<project>\<UUID>\scratchpad`
-   the `<UUID>` is the current session id. If you cannot get it, leave `-SessionId` out — the script
+   (**macOS:** `/private/tmp/claude-<uid>/<project>/<UUID>/scratchpad`) the `<UUID>` is the current session id. If you cannot get it, leave `-SessionId` out — the script
    reads the running session's id from the `CLAUDE_CODE_SESSION_ID` environment variable, and failing
    that takes the newest **interactive** transcript in this folder. Never pass an id you are not sure
    of: `SESSION_REJECTED` means that id has no transcript, is not an interactive session, or belongs
@@ -57,6 +59,11 @@ Step 1 — the user's explicit approval — is in SKILL.md §3 and must already 
    - `PROMPT_STALE` (`ok=false`) means the prompt file is over 30 minutes old (or dated in the
      future). Rewrite the hand-off and plan again.
 
+   **macOS:** the kit restarts the Mac through System Events, for which macOS asks the user once
+   whether the app this session runs in may control it (Automation). Say so before the commit, because
+   that question appears on their screen while the commit waits. A user who does not want to allow it
+   can restart by hand: add `-NoReboot`, which asks for no permission.
+
    If the user wants to restart by hand, add `-NoReboot` (registers only). The `alsoResume` list is
    fixed at plan time: those sessions reopen at that logon even if they are closed in between, so
    suggest `-OnlyThis` when the manual restart may be much later.
@@ -65,16 +72,21 @@ Step 1 — the user's explicit approval — is in SKILL.md §3 and must already 
    ```
    pwsh -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_SKILL_DIR}/scripts/reboot-commit.ps1" -Token <token>
    ```
-   The token expires after ten minutes and works once.
+   The token expires after ten minutes and works once. **macOS:** the commit can wait up to 90 seconds
+   for the user to answer the Automation question, so give the command a timeout of at least two minutes.
 
 6. **Branch on `code` and tell the user.**
    - `REBOOT_SCHEDULED` — the computer restarts in `delaySeconds` seconds; `shutdown /a` aborts; after
      logon a terminal opens by itself and this session continues. Say that, then **end the turn at
-     once and make no further tool calls.**
+     once and make no further tool calls.** **macOS:** `reboot-cancel.sh` aborts instead. Also say that
+     the terminal or another app with running or unsaved work may ask before it quits, and that if the
+     Mac does not restart, the user restarts it from the Apple menu: the resume stays registered.
    - `RESUME_REGISTERED` (`-NoReboot`) — nothing restarts now; the resume fires at the next logon after
      the user restarts by hand. Say that, then end the turn.
    - `SHUTDOWN_FAILED` — Windows refused the restart, but the resume **is still registered**. Say so,
-     offer to cancel it (§4), then end the turn.
+     offer to cancel it (§4), then end the turn. **macOS:** the permission was denied or nobody
+     answered. Tell the user to restart from the Apple menu, which continues this session all the same,
+     and relay the setting `message` names; do not run the commit again.
    - `NO_PLAN`, `TOKEN_MISMATCH`, `PLAN_EXPIRED`, `PLAN_INVALID` — nothing was registered. Go back to
      step 2: rewrite the note if anything changed, and plan again. The approval from step 1 still stands only while it is the user's latest
      message; otherwise ask again. Never retry with a guessed token, and never edit `plan.json`.
@@ -89,5 +101,8 @@ Notes:
 - If the primary saved folder is missing at logon (a drive that is not connected yet), nothing is launched and
   the state is kept; the terminal says how to run the resume again.
   A missing folder for another session skips that session and logs it; the remaining sessions still open.
+- **macOS:** the resume opens at the next login even after a plain log-out, and macOS may announce the
+  LaunchAgent as a background item. Turned off under System Settings > General > Login Items, it does
+  not run.
 - If something goes wrong, the log is `<home>\.claude\claude-session-kit\kit.log` (the prompt body is
   never written to it).

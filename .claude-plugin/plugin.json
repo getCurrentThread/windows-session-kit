@@ -1,7 +1,7 @@
 {
   "name": "windows-session-kit",
   "version": "0.5.1",
-  "description": "Windows session tools for Claude Code: open a new session in a workspace folder, reopen an earlier one, and carry sessions across a reboot.",
+  "description": "Session tools for Claude Code on Windows and macOS: open a new session in a workspace folder, reopen an earlier one, and carry sessions across a reboot.",
   "author": {
     "name": "getCurrentThread"
   },
@@ -10,6 +10,7 @@
   "license": "MIT",
   "keywords": [
     "windows",
+    "macos",
     "powershell",
     "windows-terminal",
     "session",

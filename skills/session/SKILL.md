@@ -1,16 +1,16 @@
 ---
 name: session
 description: >-
-  Windows session tools for Claude Code, three jobs in one skill. (1) LAUNCH a NEW session in a
-  Windows Terminal tab (a fresh scratch folder or a registered workspace alias) only on an
+  Session tools for Claude Code on Windows and macOS, three jobs in one skill. (1) LAUNCH a NEW
+  session in a terminal tab or window (a fresh scratch folder or a registered workspace alias) only on an
   explicit launch verb with "Claude"/"session" or a workspace (open a new claude session, start a
   new scratch task, open the <alias> folder), optionally on the model and effort the user names and
   with a first prompt that hands work over (open a session in <alias> on Opus xhigh and hand this
   off). (2) RESUME an EARLIER session in a new tab, also one picked from the list by its title, or
   the sessions that were open before a crash or a closed window (reopen my last session, continue
   in the <alias> folder, reopen the sessions I had open). (3) REBOOT-AND-CONTINUE: carry the
-  CURRENT session, and the other open ones, across a Windows restart for work that needs one
-  (Windows Update, drivers, WSL/Docker/Hyper-V, registry edits) when the user asks to reboot and
+  CURRENT session, and the other open ones, across a restart of the computer for work that needs one
+  (Windows Update, drivers, WSL/Docker/Hyper-V, registry edits, a macOS update) when the user asks to reboot and
   continue; cancelling or checking it (cancel the reboot, check the scheduled resume) too. The
   examples are English; the same request in any language counts. Never fire on a bare project or
   folder name without a launch verb; "restart the session" is never a computer restart.
@@ -18,15 +18,27 @@ description: >-
 
 # session — launch a session · reopen an earlier one · reboot and continue
 
-This skill has **real side effects**: it opens terminal tabs, and its heaviest branch **restarts the
+This skill has **real side effects**: it opens terminal tabs or windows, and its heaviest branch **restarts the
 computer.** So decide which branch applies first (§0), and run a script only after that branch's gate
 has been passed.
 
-Every script lives in this skill's `scripts/` folder and runs under **PowerShell 7 (`pwsh`)**:
+Every script lives in this skill's `scripts/` folder. On **Windows** it runs under PowerShell 7 (`pwsh`):
 
 ```
 pwsh -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_SKILL_DIR}/scripts/<script>.ps1" <arguments>
 ```
+
+On **macOS** run the script of the same name in `scripts/macos/` with bash:
+
+```
+bash "${CLAUDE_SKILL_DIR}/scripts/macos/<script>.sh" <arguments>
+```
+
+The commands below and in `references/` are written for Windows. On macOS change only the part up to
+the script's name: the arguments (`-Alias blog`, `-Prompt:'<text>'`), the result fields and the codes
+are the same, and "tab" means a new window of the user's default terminal app. **macOS:** marks what
+differs beyond that. `JQ_NOT_FOUND` (macOS only) means the Mac is older than macOS 15 and has no `jq`:
+nothing was done; relay how to install it.
 
 `${CLAUDE_SKILL_DIR}` is the folder this skill was loaded from. An installed plugin sits in a
 versioned cache path, so never memorise or hard-code a location. Every script prints **one JSON
@@ -57,7 +69,7 @@ The rules below apply to the user's words in whatever language they are spoken.
 - A **question or a suggestion** ("should we restart the session?", "do I need to restart?") is never
   approval for any branch.
 - "Restart the session" is not a restart of the computer. The branch that turns the machine off (§3)
-  is a candidate only when the user spoke of rebooting/restarting **the computer or Windows**. It is
+  is a candidate only when the user spoke of rebooting/restarting **the computer, Windows or the Mac**. It is
   not §2 either — ask what the user wants.
 
 ## 1. Launch — open a new session
@@ -101,7 +113,8 @@ title, the CLI's own `/resume` picker and `list-sessions.ps1` all show it, and i
 SendMessage address. Never make a name up — except for a hand-off (`-Prompt`), which is always named
 so the two sessions can message each other (`references/handoff.md`).
 `INVALID_NAME` — the name holds a character that cannot pass through the terminal safely (double quotes,
-backslashes, `%`, `& | < > ^ !`); nothing was opened. Offer the name without them.
+backslashes, `%`, `& | < > ^ !`; **macOS:** only tabs, line breaks and other control characters);
+nothing was opened. Offer the name without them.
 
 **Model, effort and a first prompt** ("open X on Opus xhigh and hand this off"). Add `-Model` and
 `-Effort` only for what the user said, in the form they said it — the kit never picks either, just as
@@ -114,7 +127,7 @@ this over", "delegate this") still needs Gate 1's launch verb and is never appro
 for a new session, not for §2.
 
 The session opens as a new tab in the existing Windows Terminal window (a plain console window when
-`wt` is absent). Its id and folder are recorded in the kit's launch list (`sessions.jsonl`), which is
+`wt` is absent; **macOS:** a new window of the default terminal app, and `launcher` is `terminal`). Its id and folder are recorded in the kit's launch list (`sessions.jsonl`), which is
 where §2 looks first. The success code is `LAUNCHED` here and `RESUMED` in §2. After a rerun with
 `-TrustFolder`, `trustWritten: true` says the folder was marked trusted first. Asked from a session
 without a screen (Windows session 0: a background or Remote Control session), the tab is opened on the
@@ -160,7 +173,9 @@ suffix is another folder: list the ones that exist and ask, never open one in it
 `CLAUDE_NOT_FOUND` — the `claude` executable could not be located.
 `LAUNCH_NOT_SEEN` — asked from session 0, and no `claude` appeared on the desktop within 20 seconds (also
 in §2). Ask the user whether they are signed in to Windows and whether a new tab is there after all;
-do not retry before the answer, or two tabs may open.
+do not retry before the answer, or two tabs may open. **macOS:** the default terminal app did not run
+the window's script within 20 seconds; ask whether a new window is there and whether they are signed in
+at the Mac's screen.
 `INVALID_MODEL`, `INVALID_EFFORT`, `INVALID_PROMPT`, `CLAUDE_IS_SHIM` — see `references/handoff.md`.
 
 ## 2. Resume — reopen an earlier session
@@ -235,18 +250,21 @@ Safety rules:
 registered** (folder, session to resume, the RunOnce command) and issues a one-time token — this step
 changes nothing. Only `reboot-commit.ps1 -Token` freezes a copy of the resume script, writes
 `state.json`, registers `HKCU\…\RunOnce` and runs `shutdown /r`. After logon a terminal opens and runs
-`claude --resume <session id> -- "<prompt>"`.
+`claude --resume <session id> -- "<prompt>"`. **macOS:** it writes a LaunchAgent to
+`~/Library/LaunchAgents` instead, which the resume script deletes as soon as it runs, and then asks
+System Events to restart the Mac. macOS lets an app do that only with the user's **Automation**
+permission; without it the resume stays registered and the user restarts from the Apple menu.
 
 1. **Confirm with the user — a restart always needs explicit approval in the user's latest message.** If
    the user told you **in this turn, in their own words,** to restart the computer ("reboot", "reboot
    and continue"), proceed. Otherwise — a delegation only ("do whatever is needed", "handle it"), an
    installer demanding a restart, or approval given in an earlier turn — **ask first and wait for the
-   answer**: the computer needs to restart; restart Windows now and continue automatically after you
+   answer**: the computer needs to restart; restart it now and continue automatically after you
    log back in? A delegation is not standing approval. One turn of friction is cheaper than turning
    the machine off. **A §1 or §2 request ("open", "open it again") can never be approval for this
    branch.**
 
-**Keep `reboot-commit.ps1` out of any permission allowlist.** The permission prompt on this one file
+**Keep `reboot-commit.ps1` (`reboot-commit.sh`) out of any permission allowlist.** The permission prompt on this one file
 is the last lock. Every other script is built so that it cannot restart the machine, and the tests
 check that.
 
@@ -268,7 +286,8 @@ so report which other sessions are pending too. It never prints the hand-off pro
 
 This script **cannot start** a restart. For a "cancel" or "check" request, never run the §3 scripts.
 On `NOTHING_PENDING`, say exactly that: nothing was scheduled. On `RUNONCE_NOT_REMOVED`, the resume
-may still fire at the next logon — tell the user.
+may still fire at the next logon — tell the user. **macOS:** `runOnce` in the status is the path of the
+LaunchAgent, and `restartPending` says that a restart is counting down.
 
 ## Adding or changing an alias
 
@@ -280,7 +299,8 @@ When the user says something like "add an alias for this folder too: `<name>` = 
 3. Edit the `aliases.json` at the `file` path reported by `list-aliases.ps1` (confirm before
    applying); when the code was `NO_ALIASES` the file does not exist yet, so create it. The format is
    the one in `${CLAUDE_SKILL_DIR}/../../examples/aliases.example.json`. A `path` is an absolute
-   path; `%VAR%` references in it are expanded.
+   path; `%VAR%` references in it are expanded. **macOS:** see `aliases.example.macos.json` there; a
+   leading `~` is expanded too.
 4. Run `list-aliases.ps1` again. `ALIASES_UNREADABLE` means the JSON is broken — fix it before
    anything else, because every script that takes `-Alias` fails until it parses.
 

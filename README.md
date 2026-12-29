@@ -1,7 +1,8 @@
 # windows-session-kit
 
-A [Claude Code](https://claude.com/claude-code) plugin for Windows. Its `windows-session-kit:session`
-skill opens sessions, reopens earlier ones and carries them across a restart in Windows Terminal.
+A [Claude Code](https://claude.com/claude-code) plugin for Windows and macOS. Its
+`windows-session-kit:session` skill opens sessions, reopens earlier ones and carries them across a
+restart, in Windows Terminal or in the Mac's default terminal app.
 
 [한국어](README.ko.md)
 
@@ -46,19 +47,50 @@ references give the steps for those paths.
   old or one dated in the future. RunOnce points to `runtime\resume.ps1`, a self-contained copy
   of `resume-after-reboot.ps1` outside the versioned plugin cache.
 
+### On macOS
+
+The macOS scripts in [`skills/session/scripts/macos/`](skills/session/scripts/macos/) are written in
+bash and jq. They have the same names, arguments and result codes as the PowerShell ones and follow
+the same rules. These parts differ:
+
+- **Terminal window**: a session opens in a new window of your default terminal app. The kit writes a small
+  `.command` file that deletes itself when it starts, and opens it with `open`. This needs no
+  Automation permission. Every character of a prompt survives, so quotes, `%` and backslashes are allowed.
+- **Folder paths**: Claude Code records a folder with links resolved, in its on-disk spelling and in
+  composed Unicode. The kit does the same, so `/tmp` and Hangul folder names made in Finder match.
+- **Resume after a restart**: the kit writes the LaunchAgent
+  `~/Library/LaunchAgents/claude-session-kit.resume.plist`. It opens a frozen copy of the resume script at
+  the next login, and that script deletes the LaunchAgent first, so it runs once. macOS may announce
+  it as a background item. If you turn that item off in Login Items, the resume does not run.
+- **Restart**: `reboot-commit.sh` asks System Events to restart the Mac 30 seconds later. macOS allows
+  this only with the **Automation** permission, and there is no way around it without your password. The
+  first time, macOS asks whether the app that Claude Code runs in may control System Events. You can
+  change the answer under System Settings > Privacy & Security > Automation. The resume is
+  registered before the question. If you refuse, nothing restarts: restart from the Apple menu and the
+  session continues all the same. A plan made with `-NoReboot` never asks. An app with unsaved or running
+  work, such as the terminal itself, may ask before it quits and hold up the restart.
+
 ## Requirements
 
-Windows 10 or 11, PowerShell 7 on `PATH` as `pwsh`, and the Claude Code CLI. The kit needs
+**Windows**: Windows 10 or 11, PowerShell 7 on `PATH` as `pwsh`, and the Claude Code CLI. The kit needs
 PowerShell 7.5 or later for `-TrustFolder` and the tests. It uses `claude agents --json` for session
 discovery (Claude Code 2.1.145 or later). Windows Terminal is used when available, with a plain
 console as the fallback.
 
+**macOS**: the Claude Code CLI (the same version) and `jq` 1.7 or later, which macOS 15 and later
+include. On an older macOS, install `jq` yourself, for example with `brew install jq`. Nothing else is
+needed: the scripts use the bash that comes with macOS.
+
 ## Install
+
+The commands are the same on Windows and macOS.
 
 ```text
 claude plugin marketplace add getCurrentThread/windows-session-kit
 claude plugin install windows-session-kit@claude-session-kit
 ```
+
+Start a new Claude Code session afterwards, or run `/reload-plugins` in one that is open.
 
 To work on the kit from a clone, put it under `~/.claude/skills/`. Claude Code loads changes at the
 next session start. If you set `CLAUDE_CONFIG_DIR`, use its `skills` folder instead. If both ways
@@ -68,10 +100,17 @@ are installed, Claude Code uses the marketplace copy. See [Claude Code plugin lo
 git clone https://github.com/getCurrentThread/windows-session-kit "$env:USERPROFILE\.claude\skills\windows-session-kit"
 ```
 
+On macOS:
+
+```bash
+git clone https://github.com/getCurrentThread/windows-session-kit ~/.claude/skills/windows-session-kit
+```
+
 ### Update an existing install
 
 The repository is now `getCurrentThread/windows-session-kit`. The marketplace name
-`claude-session-kit` and state folder `%USERPROFILE%\.claude\claude-session-kit\` stay the same
+`claude-session-kit` and state folder `%USERPROFILE%\.claude\claude-session-kit\` (on macOS
+`~/.claude/claude-session-kit/`) stay the same
 so existing installs, aliases and session records carry over.
 
 If you already installed 0.5.0 from the marketplace, refresh and update it in place.
@@ -127,9 +166,14 @@ inspect or cancel pending work.
 
 Copy [`examples/aliases.example.json`](examples/aliases.example.json) to
 `%USERPROFILE%\.claude\claude-session-kit\aliases.json`. Set an absolute `path` (`%VAR%` is expanded),
-add the phrases that identify it in `triggers`, and use `note` to explain ambiguous mentions.
+add the phrases that identify it in `triggers`, and use `note` to explain ambiguous mentions. On macOS
+copy [`examples/aliases.example.macos.json`](examples/aliases.example.macos.json) to
+`~/.claude/claude-session-kit/aliases.json` instead; a leading `~` is expanded there as well.
 `confirm: true` makes the skill ask before opening. `tempTask` sets the scratch root and folder
 prefix. Ask Claude to “add an alias” to edit the local file.
+
+The default scratch root on both systems is `Downloads`. macOS may ask once whether your terminal
+app may open files in that folder. Set another `root` to avoid the question.
 
 ### Scripts
 
@@ -149,11 +193,19 @@ object with `ok`, `code` and `message`. It exits 0 on success, 1 when refused an
 
 The three scripts that open a tab accept `-TrustFolder`.
 
+On macOS run the script of the same name in `scripts/macos/`, which ends in `.sh` and takes the same
+arguments. `-NoReboot` and the rest work alike, with a LaunchAgent in place of RunOnce.
+
+```bash
+bash skills/session/scripts/macos/list-sessions.sh -Top 5
+```
+
 ### State
 
 Personal aliases and state live in `%USERPROFILE%\.claude\claude-session-kit\`. The hand-off note
 lives in the asking session's scratchpad under `%TEMP%\claude\`. Keep that note until the receiving
-session has read it.
+session has read it. On macOS the folder is `~/.claude/claude-session-kit/` with the same files, and the
+scratchpad is under `/private/tmp`, which a restart empties.
 
 | File | What it holds |
 |---|---|
@@ -161,6 +213,7 @@ session has read it.
 | `sessions.jsonl` | The ID, folder and time of sessions the kit opened |
 | `plan.json`, `state.json`, `state.last.json` | The planned, pending and last reboot resume, including the hand-off prompt |
 | `runtime\resume.ps1`, `resume-prompt.txt` | The frozen logon script and the prompt file used with a `.cmd` shim |
+| `runtime/resume.command`, `restart-pending` | macOS only: the frozen login script, and a marker while a restart is counting down |
 | `claude.json.before-trust` | The backup made by the last `-TrustFolder` write |
 | `private-tokens.txt` | One personal string per line for the test suite to check against the repository and Git history |
 | `kit.log`, `kit.log.1` | The log and its previous megabyte |
@@ -174,6 +227,14 @@ pwsh -NoProfile -File tests/run-tests.ps1
 The suite uses PowerShell 7.5 or later and needs neither Pester nor the network. It redirects
 `CLAUDE_SESSION_KIT_HOME` and `CLAUDE_CONFIG_DIR` to a temporary directory, uses stand-ins for
 Claude Code and terminal launches, and runs the reboot commit only with `-Simulate`.
+
+```bash
+bash tests/run-tests-macos.sh
+```
+
+The macOS suite needs only what macOS includes. It runs in a temporary `HOME` with stand-ins for Claude
+Code, `open` and `osascript`, so it opens no window and cannot restart the Mac. GitHub Actions runs each
+suite on its own system.
 
 The suite leaves the Windows PowerShell 5.1 and Legacy logon hosts, the plain console fallback, the
 real session 0 scheduled task, the PID fallback when `claude agents --json` fails, and real reboot
@@ -202,15 +263,24 @@ in [`marketplace.json`](.claude-plugin/marketplace.json). The suite checks that 
 
 Before removing the plugin, check for a pending reboot or resume and cancel it if needed.
 Run `claude plugin list --json` and use the enabled kit entry's `installPath` as `$installPath` below.
-For the default clone, that is `$env:USERPROFILE\.claude\skills\windows-session-kit`.
+For the default clone, that is `$env:USERPROFILE\.claude\skills\windows-session-kit` (on macOS
+`~/.claude/skills/windows-session-kit`).
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File "$installPath\skills\session\scripts\reboot-cancel.ps1" -Status
 ```
 
+On macOS:
+
+```bash
+bash "$installPath/skills/session/scripts/macos/reboot-cancel.sh" -Status
+```
+
 Run the same command without `-Status` to cancel a pending reboot and remove the resume entry.
 Then delete the clone or run `claude plugin uninstall windows-session-kit@claude-session-kit` for a
 marketplace install. Delete the state folder if you want to remove your aliases and session records.
+On macOS, cancelling also deletes the LaunchAgent. If you allowed the Automation permission, turn it off
+under System Settings > Privacy & Security > Automation.
 
 ## License
 

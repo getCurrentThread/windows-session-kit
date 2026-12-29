@@ -1,6 +1,7 @@
 # Hand work to a new session — a first prompt (SKILL.md §1)
 
-`${CLAUDE_SKILL_DIR}` below is the skill folder SKILL.md was loaded from. Gates 1 and 2 in SKILL.md
+`${CLAUDE_SKILL_DIR}` below is the skill folder SKILL.md was loaded from. On macOS run
+`bash "${CLAUDE_SKILL_DIR}/scripts/macos/<script>.sh"` with the same arguments. Gates 1 and 2 in SKILL.md
 §1 must already be passed, and `-Model` / `-Effort` follow the rule there: only what the user said.
 
 1. **Build the prompt from the user's words.** It becomes the new session's first message: what the
@@ -10,7 +11,7 @@
 2. **Longer instructions go in a hand-off note.** Write it with the **Write tool** (UTF-8, and no shell
    touches the text) to the file the user named, or else to `<topic>-<YYYY-MM-DD>.md` in your own
    scratchpad directory (the one your system prompt names), so the note goes when the user empties
-   Temp; only when no scratchpad is listed, to `<home>\.claude\handoffs\<topic>-<YYYY-MM-DD>.md`.
+   Temp (**macOS:** when the Mac restarts); only when no scratchpad is listed, to `<home>\.claude\handoffs\<topic>-<YYYY-MM-DD>.md`.
    Give Write the expanded absolute path. Put in it
    the goal, the context and decisions so far, the constraints, and how to proceed (for example "show
    a plan and wait for approval before changing anything"). Paths and commands are fine; **secrets are
@@ -55,3 +56,7 @@
 | `INVALID_EFFORT` | not `low`, `medium`, `high`, `xhigh` or `max` in lower case | pass the level the user said, in lower case |
 | `INVALID_NAME` | the name holds a quote, a backslash, `%` or `& \| < > ^ !` | pick a plain name |
 | `CLAUDE_IS_SHIM` | `claude` is an npm `.cmd` shim here, and cmd.exe would re-read the prompt | offer to open without `-Prompt` and to type the prompt in the tab, or to install the native `claude.exe` |
+
+**macOS:** the launch keeps every character, so a prompt is refused only when it is blank, over 8000
+characters or holds a control character other than a tab or line break, and a name only for control
+characters. `CLAUDE_IS_SHIM` does not occur.

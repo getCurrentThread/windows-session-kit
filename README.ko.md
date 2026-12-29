@@ -1,8 +1,8 @@
 # windows-session-kit
 
-Windows용 [Claude Code](https://claude.com/claude-code) 플러그인입니다.
-`windows-session-kit:session` 스킬은 Windows Terminal에서 새 세션을 열고, 이전
-세션을 다시 열거나, Windows를 재시작한 뒤 작업을 이어갈 수 있게 합니다.
+Windows와 macOS용 [Claude Code](https://claude.com/claude-code) 플러그인입니다.
+`windows-session-kit:session` 스킬은 Windows Terminal이나 Mac의 기본 터미널 앱에서 새
+세션을 열고, 이전 세션을 다시 열거나, 컴퓨터를 재시작한 뒤 작업을 이어갈 수 있게 합니다.
 
 [English](README.md)
 
@@ -50,19 +50,49 @@ Windows용 [Claude Code](https://claude.com/claude-code) 플러그인입니다.
   RunOnce는 `resume-after-reboot.ps1`의 독립 실행 사본인 `runtime\resume.ps1`을
   가리킵니다. 이 사본은 버전별 플러그인 캐시 밖에 있습니다.
 
+### macOS에서 다른 점
+
+macOS용 스크립트는 [`skills/session/scripts/macos/`](skills/session/scripts/macos/)에 있으며 bash와
+jq로 작성했습니다. 이름, 인자, 결과 코드와 동작 규칙은 PowerShell 스크립트와 같고, 다음만 다릅니다.
+
+- **창**: 세션은 기본 터미널 앱의 새 창에서 열립니다. 킷은 실행되자마자 스스로 지워지는 작은
+  `.command` 파일을 만들어 `open`으로 엽니다. 자동화 권한은 필요하지 않습니다. 프롬프트의 모든
+  문자가 그대로 전달되므로 따옴표, `%`, 역슬래시도 쓸 수 있습니다.
+- **폴더 경로**: Claude Code는 링크를 푼 실제 경로를 디스크에 적힌 대소문자와 완성형 유니코드로
+  기록합니다. 킷도 같은 방식으로 경로를 구하므로 `/tmp`나 Finder에서 만든 한글 폴더도 맞게 찾습니다.
+- **재시작 후 복원**: 킷은 `~/Library/LaunchAgents/claude-session-kit.resume.plist`에 LaunchAgent를
+  씁니다. 다음 로그인 때 고정해 둔 복원 스크립트를 열고, 이 스크립트가 LaunchAgent부터 지우므로 한
+  번만 실행됩니다. macOS가 백그라운드 항목이 추가됐다고 알릴 수 있습니다. 로그인 항목 설정에서 이
+  항목을 끄면 복원이 실행되지 않습니다.
+- **재시작**: `reboot-commit.sh`는 30초 뒤 System Events에 Mac 재시작을 요청합니다. macOS는
+  **자동화** 권한이 있을 때만 이를 허용하며, 암호 없이 이 권한을 피할 방법은 없습니다. 처음 한 번
+  Claude Code를 실행한 앱이 System Events를 제어해도 되는지 묻습니다. 답은 시스템 설정 > 개인정보
+  보호 및 보안 > 자동화에서 바꿀 수 있습니다. 복원은 이 질문보다 먼저 등록됩니다. 거부하면
+  재시작하지 않으며, Apple 메뉴에서 직접 재시작해도 세션은 똑같이 이어집니다. `-NoReboot`로 만든
+  계획은 권한을 묻지 않습니다. 터미널처럼 실행 중이거나 저장하지 않은 작업이 있는 앱은 종료 전에
+  확인을 요청해 재시작을 늦출 수 있습니다.
+
 ## 요구 사항
 
-Windows 10 또는 11, `PATH`에서 `pwsh`로 실행할 수 있는 PowerShell 7, Claude Code CLI가
+**Windows**: Windows 10 또는 11, `PATH`에서 `pwsh`로 실행할 수 있는 PowerShell 7, Claude Code CLI가
 필요합니다. `-TrustFolder`와 테스트에는 PowerShell 7.5 이상이 필요합니다. 세션 조회에는
 Claude Code 2.1.145부터 제공되는 `claude agents --json`을 사용합니다. Windows Terminal이
 있으면 사용하고, 없으면 일반 콘솔을 엽니다.
 
+**macOS**: Claude Code CLI(위와 같은 버전)와 `jq` 1.7 이상이 필요합니다. macOS 15부터는 `jq`가
+기본으로 들어 있습니다. 이전 버전이라면 `brew install jq` 등으로 직접 설치하세요. 스크립트는
+macOS에 들어 있는 bash를 사용하므로 그 밖에 설치할 것은 없습니다.
+
 ## 설치
+
+명령은 Windows와 macOS에서 같습니다.
 
 ```text
 claude plugin marketplace add getCurrentThread/windows-session-kit
 claude plugin install windows-session-kit@claude-session-kit
 ```
+
+설치한 뒤 Claude Code 세션을 새로 시작하거나, 열려 있는 세션에서 `/reload-plugins`를 실행하세요.
 
 복제본에서 작업하려면 `~/.claude/skills/` 아래에 두세요. Claude Code는 다음 세션이
 시작될 때 변경 사항을 불러옵니다. `CLAUDE_CONFIG_DIR`를 설정했다면 해당 경로의
@@ -74,11 +104,17 @@ claude plugin install windows-session-kit@claude-session-kit
 git clone https://github.com/getCurrentThread/windows-session-kit "$env:USERPROFILE\.claude\skills\windows-session-kit"
 ```
 
+macOS에서는 다음 명령을 사용합니다.
+
+```bash
+git clone https://github.com/getCurrentThread/windows-session-kit ~/.claude/skills/windows-session-kit
+```
+
 ### 기존 설치 업데이트
 
 저장소 이름이 `getCurrentThread/windows-session-kit`으로 바뀌었습니다. 마켓플레이스
-이름 `claude-session-kit`과 상태 폴더 `%USERPROFILE%\.claude\claude-session-kit\`는
-그대로 두었으므로 기존 설치, 별칭과 세션 기록을 계속 사용할 수 있습니다.
+이름 `claude-session-kit`과 상태 폴더 `%USERPROFILE%\.claude\claude-session-kit\`(macOS에서는
+`~/.claude/claude-session-kit/`)는 그대로 두었으므로 기존 설치, 별칭과 세션 기록을 계속 사용할 수 있습니다.
 
 마켓플레이스에서 0.5.0을 이미 설치했다면 기존 설치를 그대로 갱신하세요.
 
@@ -141,6 +177,12 @@ Claude에게 “Claude 세션 하나 새로 열어 줘”, “마지막 세션 �
 폴더를 만들 상위 경로와 폴더 이름의 접두사를 지정합니다. Claude에게 “별칭 추가해 줘”라고
 요청해 로컬 파일을 편집할 수도 있습니다.
 
+macOS에서는 [`examples/aliases.example.macos.json`](examples/aliases.example.macos.json)을
+`~/.claude/claude-session-kit/aliases.json`으로 복사하세요. 이때는 경로 맨 앞의 `~`도 확장됩니다.
+
+임시 폴더의 기본 상위 경로는 두 시스템 모두 `Downloads`입니다. macOS는 터미널 앱이 이 폴더에
+접근해도 되는지 한 번 물을 수 있습니다. 질문을 피하려면 `root`를 다른 폴더로 지정하세요.
+
 ### 스크립트
 
 스크립트는 [`skills/session/scripts/`](skills/session/scripts/)에 있습니다. 각 스크립트는
@@ -160,11 +202,19 @@ Claude에게 “Claude 세션 하나 새로 열어 줘”, “마지막 세션 �
 
 탭을 여는 세 스크립트는 `-TrustFolder`를 지원합니다.
 
+macOS에서는 `scripts/macos/`에 있는 같은 이름의 `.sh` 스크립트를 같은 인자로 실행하세요.
+`-NoReboot` 등도 똑같이 동작하며, RunOnce 대신 LaunchAgent를 사용합니다.
+
+```bash
+bash skills/session/scripts/macos/list-sessions.sh -Top 5
+```
+
 ### 상태 파일
 
 개인 별칭과 상태 파일은 `%USERPROFILE%\.claude\claude-session-kit\`에 있습니다.
 인계 메모는 요청한 세션의 `%TEMP%\claude\` 아래 임시 작업 공간에 있습니다. 작업을
-받는 세션이 읽을 때까지 메모를 보관하세요.
+받는 세션이 읽을 때까지 메모를 보관하세요. macOS에서는 `~/.claude/claude-session-kit/`에 같은
+파일을 둡니다. 임시 작업 공간은 `/private/tmp` 아래에 있으며 재시작하면 비워집니다.
 
 | 파일 | 내용 |
 |---|---|
@@ -172,6 +222,7 @@ Claude에게 “Claude 세션 하나 새로 열어 줘”, “마지막 세션 �
 | `sessions.jsonl` | 킷이 연 세션의 ID, 폴더, 시각 |
 | `plan.json`, `state.json`, `state.last.json` | 계획된 복원, 대기 중인 복원, 마지막 재부팅 복원 기록과 인계 프롬프트 |
 | `runtime\resume.ps1`, `resume-prompt.txt` | 고정된 로그온 스크립트와 `.cmd` 래퍼에서 쓰는 프롬프트 파일 |
+| `runtime/resume.command`, `restart-pending` | macOS 전용. 고정된 로그인 스크립트와 재시작 대기 중임을 나타내는 표시 |
 | `claude.json.before-trust` | 마지막 `-TrustFolder` 변경 직전에 만든 백업 |
 | `private-tokens.txt` | 테스트에서 저장소와 Git 기록을 검사할 때 사용하는 개인 문자열. 한 줄에 하나씩 적습니다. |
 | `kit.log`, `kit.log.1` | 현재 로그와 이전 1MB 분량의 로그 |
@@ -185,6 +236,14 @@ pwsh -NoProfile -File tests/run-tests.ps1
 테스트는 PowerShell 7.5 이상에서 실행하며 Pester나 네트워크 연결이 필요하지 않습니다.
 `CLAUDE_SESSION_KIT_HOME`과 `CLAUDE_CONFIG_DIR`을 임시 폴더로 지정하고, Claude Code와
 터미널 실행에는 테스트용 대체 프로그램을 쓰며, 재부팅 확정은 `-Simulate`로만 실행합니다.
+
+```bash
+bash tests/run-tests-macos.sh
+```
+
+macOS 테스트는 macOS에 들어 있는 도구만 사용합니다. 임시 `HOME`에서 Claude Code, `open`,
+`osascript`를 대체 프로그램으로 바꿔 실행하므로 창을 열거나 Mac을 재시작하지 않습니다. GitHub
+Actions는 각 테스트를 해당 시스템에서 실행합니다.
 
 Windows PowerShell 5.1 및 Legacy 로그온 호스트, 일반 콘솔 대체 동작, 실제 세션 0의
 예약 작업, `claude agents --json` 실패 시 PID로 확인하는 동작, 실제 재부팅 취소는
@@ -216,16 +275,24 @@ Windows PowerShell 5.1 및 Legacy 로그온 호스트, 일반 콘솔 대체 동�
 플러그인을 없애기 전에 대기 중인 재시작 또는 세션 복원이 있는지 확인하고 필요하면
 취소하세요. `claude plugin list --json`을 실행한 뒤 활성화된 킷 항목의 `installPath`를
 아래 명령의 `$installPath`로 사용하세요. 기본 복제본 경로는
-`$env:USERPROFILE\.claude\skills\windows-session-kit`입니다.
+`$env:USERPROFILE\.claude\skills\windows-session-kit`이고, macOS에서는
+`~/.claude/skills/windows-session-kit`입니다.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File "$installPath\skills\session\scripts\reboot-cancel.ps1" -Status
 ```
 
+macOS에서는 다음 명령을 사용합니다.
+
+```bash
+bash "$installPath/skills/session/scripts/macos/reboot-cancel.sh" -Status
+```
+
 재시작을 취소하고 복원 항목을 없애려면 같은 명령에서 `-Status`를 빼고 실행하세요.
 그 뒤 복제본을 삭제하거나, 마켓플레이스 설치본이라면
 `claude plugin uninstall windows-session-kit@claude-session-kit`을 실행하세요.
-별칭과 세션 기록도 지우려면 상태 폴더를 삭제하세요.
+별칭과 세션 기록도 지우려면 상태 폴더를 삭제하세요. macOS에서는 취소할 때 LaunchAgent도
+지워집니다. 자동화 권한을 허용했다면 시스템 설정 > 개인정보 보호 및 보안 > 자동화에서 끄세요.
 
 ## 라이선스
 

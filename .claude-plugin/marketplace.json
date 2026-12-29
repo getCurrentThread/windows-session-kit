@@ -4,7 +4,7 @@
     "name": "getCurrentThread"
   },
   "metadata": {
-    "description": "Windows session tools for Claude Code: launch, resume, and reboot-and-continue.",
+    "description": "Session tools for Claude Code on Windows and macOS: launch, resume, and reboot-and-continue.",
     "version": "0.5.1",
     "pluginRoot": "."
   },
@@ -12,9 +12,9 @@
     {
       "name": "windows-session-kit",
       "source": "./",
-      "description": "Open a new Claude Code session in a workspace folder, reopen an earlier one, and carry sessions across a Windows reboot.",
+      "description": "Open a new Claude Code session in a workspace folder, reopen an earlier one, and carry sessions across a reboot of Windows or macOS.",
       "version": "0.5.1",
-      "keywords": ["windows", "powershell", "windows-terminal", "session", "resume", "reboot"]
+      "keywords": ["windows", "macos", "powershell", "windows-terminal", "session", "resume", "reboot"]
     }
   ]
 }

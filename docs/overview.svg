@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="425" viewBox="0 0 960 425" role="img" aria-labelledby="diagram-title diagram-desc">
 <title id="diagram-title">Three ways to work with a Claude Code session</title>
-<desc id="diagram-desc">Launch chooses an alias, path, or scratch folder and opens a new Windows Terminal tab. Resume chooses a closed interactive session and reopens it in its recorded folder. Reboot and continue reviews a restart plan, requires explicit approval, and uses RunOnce to restore the planned sessions after logon.</desc>
+<desc id="diagram-desc">Launch chooses an alias, path, or scratch folder and opens a new terminal tab or window. Resume chooses a closed interactive session and reopens it in its recorded folder. Reboot and continue reviews a restart plan, requires explicit approval, and restores the planned sessions once after logon.</desc>
 <style>
   :root {
     --bg: #ffffff; --panel: #f6f8fa; --surface: #ffffff; --border: #d0d7de;
@@ -59,7 +59,7 @@
 </defs>
 <rect x="0.5" y="0.5" width="959" height="424" rx="18" class="canvas"/>
 <text x="32" y="49" class="title">Three ways to work with a Claude Code session</text>
-<text x="32" y="76" class="subtitle">The Windows skill opens tabs, reopens conversations and carries work across a restart.</text>
+<text x="32" y="76" class="subtitle">The skill opens tabs, reopens conversations and carries work across a restart.</text>
 <rect x="32" y="108" width="896" height="91" rx="13" class="panel"/>
 <rect x="33" y="109" width="263" height="89" rx="12" class="blue"/>
 <g class="blue">
@@ -107,5 +107,5 @@
 <path d="M 626 359 H 657" class="line arrow"/>
 <path d="M 627 359 H 655" pathLength="100" class="signal" style="animation-delay:790ms"/>
 <text x="671" y="354" class="label">Restore after logon</text>
-<text x="671" y="378" class="body">RunOnce restores the sessions.</text>
+<text x="671" y="378" class="body">The planned sessions reopen once.</text>
 </svg>
